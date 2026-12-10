@@ -1,0 +1,104 @@
+MPVersionInfo - changelog
+=========================
+
+The most recent version is listed first.
+
+
+1.0.1
+-----
+Maintenance release, made after an independent code review of 1.0.0.
+
+Digital signature
+  * A file whose check could not be done (the trust provider is not available, or does
+    not support the format of the file) is reported as "could not be verified"
+    ("unknown" in the table), not as "not signed".
+  * A PE file whose header declares a certificate table, but in which Windows finds no
+    usable signature (the signature is damaged or truncated), is no longer reported as
+    "not signed": the report says that the signature is present but cannot be read or
+    is not valid. (Windows answers "no signature" both for a file that is not signed and
+    for one whose signature cannot be read; the plugin tells them apart with the PE
+    header.)
+  * The Windows catalogs are searched completely, with the SHA-256 and then the SHA-1
+    hash of the file (up to 32 catalogs for each), not only the first catalog found. A
+    catalog whose information cannot be read no longer hides the others.
+
+VERSIONINFO
+  * The fixed block is used only when it is complete and its signature is correct.
+  * The string tables are read with checks on every length and offset: a value is not
+    longer than the length that the resource declares for it, and a damaged table does
+    not show data that belongs to something else.
+  * A string table that holds none of the known keys, read when the whole resource
+    cannot be parsed, no longer produces an empty "Strings" section that was counted as
+    version information.
+
+PE and .NET
+  * The data that is read (debug directory, CLR header, metadata) is checked against the
+    real size of the file and of its section.
+  * "Minimum OS" is now "OS version (PE header)", because it is what the PE header
+    declares and not the Windows version that the program really needs.
+
+Consistency checks
+  * A version text with five numbers is not read as if it had four.
+
+Hashes
+  * MD5, SHA-1, SHA-256 and CRC-32 are independent of each other. An algorithm that
+    Windows does not provide is shown as "not available" and the other values are still
+    shown. A cancelled or failed calculation is told apart from a successful one.
+
+Memory
+  * When the memory runs out, the plugin says so. A report or a list that may be
+    incomplete is announced as such, and it is never presented as if it were complete.
+    This includes the failures that happen while the window or the table is prepared
+    (lines that could not be built, text that could not be copied).
+  * The internal memmove no longer builds the pointer "source + size", which could wrap
+    around the end of the address space.
+
+Table and export
+  * The Folder field of a file in the root of a drive (clipboard copy and exports of the
+    table) is "C:\", not "C:".
+
+Manifest
+  * An external manifest that is a directory is not taken for a manifest.
+
+Performance
+  * The version resource and the PE header are read only when a section that needs them
+    is enabled.
+
+Language file
+  * The language file has 218 entries (209 in 1.0.0). Translations made for 1.0.0 still
+    work; the new and the changed texts (for example "OS version (PE header)") fall back
+    to English until they are translated.
+
+Build and package
+  * build.bat: the checks of the DLL no longer report success when objdump fails or gives
+    no usable output.
+
+Documentation and sources
+  * NOTICE.txt contains the license text of the Far Manager Plugin SDK (with its
+    exception for plugins) next to that of CrFileVerInfo.
+  * The manual explains that wildcards apply to the file name only, which string table is
+    used for the checks, the three kinds of signature results and the behaviour when the
+    memory runs out.
+  * The changelog is kept in this file only: the manual, the README and the forum post
+    do not contain it.
+  * The comments in the sources and in the include files describe only the code.
+
+
+1.0.0
+-----
+First release under the name MPVersionInfo. It includes:
+  * Scrollable details window with clipboard copy.
+  * VERSIONINFO fixed data and string tables, including multiple languages and
+    additional string keys.
+  * File metadata and PE header inspection.
+  * .NET/CLR metadata.
+  * Authenticode verification, including Windows catalog lookup for PE files.
+  * Embedded-manifest inspection and external-manifest detection.
+  * VERSIONINFO consistency checks.
+  * On-demand MD5, SHA-1, SHA-256 and CRC-32 hashes.
+  * Multi-file summary table, clipboard copy and CSV/TSV/text export.
+  * Viewer and editor menu integration.
+  * Custom Far panel content fields.
+  * Configuration and external language files.
+  * mpver: command prefix and crver: compatibility prefix.
+  * MSYS2 build script for x86 and x64 targets.

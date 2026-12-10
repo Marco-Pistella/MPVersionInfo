@@ -1,0 +1,33 @@
+#include <windows.h>
+#include "version.h"
+
+#define STR_(x) #x
+#define STR(x) STR_(x)
+#define FILEVER_STR STR(PLUGIN_MAJOR_VER) "." STR(PLUGIN_MINOR_VER) "." STR(PLUGIN_BUILD) ".0"
+
+1 VERSIONINFO
+FILEVERSION PLUGIN_MAJOR_VER, PLUGIN_MINOR_VER, PLUGIN_BUILD, 0
+PRODUCTVERSION PLUGIN_MAJOR_VER, PLUGIN_MINOR_VER, PLUGIN_BUILD, 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+{
+ BLOCK "StringFileInfo"
+ {
+  BLOCK "040904B0"
+  {
+   VALUE "Comments", "Contains code derived from CrFileVerInfo (BSD 3-clause license): see NOTICE.txt"
+   VALUE "CompanyName", "Marco Pistella"
+   VALUE "FileDescription", "MPVersionInfo - file version information plugin for Far Manager 3"
+   VALUE "FileVersion", FILEVER_STR
+   VALUE "InternalName", "MPVersionInfo"
+   VALUE "LegalCopyright", "Copyright (c) 2026 Marco Pistella - MIT License. Portions Copyright (c) 2005 Creware, (c) 2006 Alexander Ogorodnikov, (c) 2010 Andrew Nefedkin - BSD 3-clause License, see NOTICE.txt"
+   VALUE "OriginalFilename", "MPVersionInfo.dll"
+   VALUE "ProductName", "MPVersionInfo"
+   VALUE "ProductVersion", FILEVER_STR
+  }
+ }
+ BLOCK "VarFileInfo"
+ {
+  VALUE "Translation", 0x0409, 0x04B0
+ }
+}

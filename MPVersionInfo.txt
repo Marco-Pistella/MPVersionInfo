@@ -1,0 +1,556 @@
+MPVersionInfo 1.0.1
+===================
+
+A Far Manager 3 plugin for inspecting files on Windows. It presents file-system
+information, Windows executable (PE) metadata, .NET metadata, Authenticode signature
+results, manifest information, VERSIONINFO resources, consistency checks and file
+hashes. It can inspect one file, compare several files in a table, and provide selected
+file attributes as custom Far panel columns.
+
+
+CONTENTS
+--------
+  1. Origin, credits and license
+  2. Package contents
+  3. Requirements and installation
+  4. How to use the plugin
+  5. The details window
+  6. Multiple files: summary table and export
+  7. Custom panel columns
+  8. Configuration and languages
+  9. Building from source
+ 10. Notes and limitations
+
+
+1. ORIGIN, CREDITS AND LICENSE
+------------------------------
+Copyright (c) 2026 Marco Pistella.
+
+The original work contributed by Marco Pistella to MPVersionInfo is released under
+the MIT License; see LICENSE.
+
+MPVersionInfo is a substantially rewritten and expanded implementation of a file
+information plugin for Far Manager 3. It was originally inspired by CrFileVerInfo
+("Creware File Version Info"):
+
+    https://github.com/Vertigo093i/Far-CrFileVerInfo
+
+Some portions of the CrFileVerInfo code were reused or adapted during development.
+CrFileVerInfo is distributed under the BSD 3-Clause License. Its original copyright
+notices and license text are reproduced in NOTICE.txt and must be retained with source
+and binary distributions, as required by that license.
+
+The Plugin SDK header in common\plugin.hpp is part of the Far Manager project:
+
+    https://github.com/FarGroup/FarManager
+
+The header retains its own copyright and license notices. Keep those notices intact.
+The license text of the header, with its exception for plugins, is reproduced in
+NOTICE.txt as well.
+
+The MIT license applies only to the original contributions to MPVersionInfo. Reused
+third-party portions and components remain subject to their respective licenses and
+notices. See LICENSE, NOTICE.txt and the notices in the SDK header.
+
+MPVersionInfo has its own plugin GUIDs, menu/configuration identifiers and DLL name.
+It can therefore be installed alongside CrFileVerInfo. Both plugins use the same title,
+Version Info, in Far's Plugins menu (F11). If both plugins are installed, use the
+mpver: command prefix to select MPVersionInfo (see section 4).
+
+
+2. PACKAGE CONTENTS
+-------------------
+  * README.md: GitHub project overview and quick installation guide.
+  * MPVersionInfo.txt: this detailed documentation.
+  * CHANGELOG.TXT: the changes made in each version.
+  * LICENSE: MIT license for the original MPVersionInfo contributions.
+  * NOTICE.txt: third-party notices (the license texts of CrFileVerInfo and of the Far
+    Manager Plugin SDK).
+  * build.bat: MSYS2 build script.
+  * src\: the plugin sources and resources:
+      - MPVersionInfo.cpp: main plugin implementation.
+      - MPVersionInfo.rc: Windows version resource of the DLL.
+      - MPVersionInfo.def: exported plugin entry points.
+      - guid.h: plugin GUIDs.
+      - version.h: plugin name and version definitions.
+      - MPVersionInfo_en.lng: English language file and translation template.
+  * common\: Far Manager Plugin SDK headers used by the build.
+  * x86\: 32-bit MPVersionInfo.dll and MPVersionInfo_en.lng.
+  * x64\: 64-bit MPVersionInfo.dll and MPVersionInfo_en.lng.
+
+The prebuilt DLLs are supplied for convenience. The source and build script are also
+provided so that the plugin can be rebuilt.
+
+
+3. REQUIREMENTS AND INSTALLATION
+--------------------------------
+Requirements
+  * Far Manager 3, x86 or x64. The supplied SDK headers identify build 6682 as the
+    minimum build by default. The plugin's minimum build is set from those headers.
+  * Use the x86 DLL with 32-bit Far Manager and the x64 DLL with 64-bit Far Manager.
+  * The plugin uses Windows APIs available from Windows Vista onward. This describes
+    the APIs used by the DLL; Far Manager itself may have its own, possibly higher,
+    Windows requirements.
+  * The build targets the i386 instruction baseline for x86 and the x86-64 baseline
+    for x64. See section 9 for the build checks and their limitations.
+
+Installation
+  1. Create a dedicated plugin directory, for example:
+         %FARHOME%\Plugins\MPVersionInfo\
+  2. Copy MPVersionInfo.dll and MPVersionInfo_en.lng from the matching x86 or x64
+     directory into that directory.
+  3. Restart Far Manager, or use Far's plugin reload facility if available in your
+     build and configuration.
+
+Do not mix the x86 and x64 DLLs. Install only the architecture that matches the running
+Far Manager process.
+
+
+4. HOW TO USE THE PLUGIN
+------------------------
+File panels
+  Open the Plugins menu (F11) in a regular Far file panel and choose "Version Info".
+
+    * No selected files: show details for the file under the cursor.
+    * One selected file: show details for that selected file.
+    * Two or more selected files: show the multiple-file table described in section 6.
+
+Directories in a selection are skipped, and nothing is shown when the item under the
+cursor is a directory. The plugin reads files from regular Far file panels; panels
+provided by other plugins (for example, archive, FTP or temporary panels) are not
+supported, and the plugin says so in a message.
+
+Command line
+  * mpver:<file name>: show details for one file.
+  * mpver:<wildcard pattern>: show a table for the matching files, for example
+    mpver:*.dll.
+  * mpver: alone: use the current item or selection in the active file panel.
+
+A relative file name is resolved against the current directory of Far Manager, which
+is normally the directory of the active panel. Quoted names are accepted. Wildcard
+processing skips directories and collects up to 10,000 matching files. The pattern is
+applied to the file name only (the part after the last backslash): wildcard characters in
+the directory part of the path are not expanded, so that directory must exist as written.
+
+The legacy prefix crver: is also accepted for compatibility with CrFileVerInfo. If
+both plugins are installed, use mpver: because the crver: prefix may be claimed by
+either plugin.
+
+Viewer and editor
+  The Plugins menu (F11) in Far's viewer and editor also contains "Version Info".
+  The plugin analyses the file currently open. In the editor, it reads the file from
+  disk; it does not analyse unsaved editor contents.
+
+Details-window keys
+  * Up / Down / PgUp / PgDn / mouse wheel: scroll the report.
+  * F5, Ctrl+C or Ctrl+Ins: copy the complete report to the clipboard.
+  * F6: calculate the file hashes.
+  * Esc during the hash calculation: cancel the calculation.
+  * Enter or Esc: close the details window.
+
+
+5. THE DETAILS WINDOW
+---------------------
+The details window is a scrollable report made of sections and name/value entries.
+Long values are wrapped; multi-line version-resource strings are displayed on separate
+lines. F5, Ctrl+C or Ctrl+Ins copies the complete report. Sections can be enabled or
+disabled in the plugin configuration. Hashes are calculated separately, on request.
+
+File
+  Path, size, creation time, last modification time, last access time and file
+  attributes. File-system dates are displayed in local time. This section is available
+  for ordinary files even when they are not executable files.
+
+Executable (PE)
+  For PE files, the report includes:
+    * PE format: PE32 or PE32+.
+    * File type: executable, DLL or system file/driver.
+    * Target machine, such as x86, x64 or ARM64.
+    * Subsystem type and the subsystem version declared in the PE header.
+    * The operating-system version declared in the PE optional header, shown as "OS
+      version (PE header)". It is what the file declares, not the Windows version that
+      the program really needs.
+    * Image version (when non-zero) and linker version; for 32-bit (PE32) files also
+      the Large Address Aware flag.
+    * COFF header timestamp, interpreted as UTC. Deterministic-build timestamps are
+      identified as not representing a real compilation date.
+    * Selected image security flags: ASLR, high-entropy ASLR where applicable, DEP,
+      Control Flow Guard, forced integrity and AppContainer.
+    * Number of PE sections and the names of the first 12.
+    * Debug-directory information, including PDB path and PDB identifier when present.
+      The report also identifies an embedded portable PDB when detected.
+
+  For recognised non-PE executable formats, the plugin identifies the format, such as
+  MS-DOS MZ, Windows NE or LE/LX. It is not a general-purpose executable disassembler.
+
+.NET assembly
+  When a CLR header is present, the report includes the runtime version, CLR header
+  version, platform target (for example Any CPU, Any CPU with 32-bit preference, x86,
+  x64 or ARM64), the IL-only flag and the strong-name-signed flag from the CLR header.
+  The strong-name flag is reported as metadata; the plugin does not independently
+  validate the strong-name cryptographic signature.
+
+Digital signature (Authenticode)
+  The plugin verifies embedded Authenticode signatures without opening the Windows
+  trust UI. The report can include:
+    * Verification status and the reason returned by Windows trust verification.
+    * Signer and issuer names.
+    * Certificate validity dates (UTC), SHA-1 certificate thumbprint and signature
+      digest algorithm.
+    * Timestamp information (RFC 3161 or legacy counter-signature) when available.
+    * The number of additional/nested signatures, when present.
+
+  The result of the check is one of three kinds:
+    * Signed: the report gives the result of the verification, which is "valid" or the
+      reason why the signature is not trusted (for example the file was modified after it
+      was signed, the certificate has expired or was revoked, or the certificate chain
+      ends in a root that is not trusted). When the header of a PE file declares a
+      certificate table (the place of the signature) but Windows finds no usable
+      signature in it, the report says "present, but it cannot be read or is not valid"
+      (and the table says "error"): the file carries a signature that is damaged or
+      truncated, which is not the same as a file that is not signed.
+    * Not signed: Windows found no embedded signature, the header of the file declares
+      no certificate table and, for a PE file, no catalog lists the file.
+    * Could not be verified: Windows could not do the check, for example because the
+      trust provider is not available or does not support the format of the file. The
+      report gives the reason and the Windows error code. This is not the same as "not
+      signed": the file may well be signed. In the table the result is "unknown".
+
+  For a PE file without a usable embedded signature (none, or one that could not be
+  checked), the plugin also searches the Windows catalogs. Every catalog that lists the
+  file is examined (up to 32 for each kind of hash), first by the SHA-256 hash of the
+  file and then by its SHA-1 hash. If the file is found in a catalog, the report shows
+  the catalog name, catalog verification result and catalog signer information. When
+  several catalogs list the file, the first one that verifies is shown, or the first one
+  found if none does.
+
+  Certificate revocation checking is disabled by default. It can be enabled in the
+  configuration; this requires certificate revocation checking through Windows trust
+  facilities and may require network access and additional time. A result reported as
+  valid while revocation checking is disabled does not mean that revocation was checked.
+
+  The section is omitted when there is no signature information to report. Unsigned
+  non-PE files do not trigger the catalog lookup used for PE files.
+
+Manifest
+  For PE files, the plugin looks for an embedded application manifest. It extracts
+  selected information from the embedded manifest, including identity, requested
+  execution level, UI access, DPI awareness, long-path awareness, active code page,
+  auto-elevation, selected other settings, supported-OS declarations and assembly
+  dependencies (the first 8 are listed).
+
+  The plugin also checks for a neighbouring external manifest named
+  <filename>.manifest. If found, its file name is reported (a directory with that name is
+  not taken for a manifest). The contents of an external manifest are not parsed. The
+  embedded-manifest parser extracts known fields; it is not intended to be a complete XML
+  validator or a full manifest viewer.
+
+Version resource (VERSIONINFO)
+  The report includes the fixed information block: numeric file and product versions,
+  file type and subtype/device ID where applicable, file flags, operating-system value,
+  file date and languages.
+
+  It then displays the string tables found in the resource, grouped by language/code
+  page. Common entries include Assembly Version, FileVersion, ProductVersion,
+  FileDescription, InternalName, OriginalFilename, PrivateBuild, SpecialBuild,
+  ProductName, CompanyName, CompanyWebsite, LegalCopyright, LegalTrademarks and
+  Comments. Other string keys are also displayed rather than being limited to this
+  predefined list.
+
+  The resource is read by the plugin with checks on every length and offset. A value ends
+  at its terminating zero, or at the length that the resource declares for it when that is
+  shorter, and a damaged table gives the part that could be read, not data that belongs to
+  something else. The fixed block is used only if it is complete and has the correct
+  signature. When several string tables give different values for the same field, all of
+  them are displayed; the Checks section, the multiple-file table and the panel columns use
+  the first non-empty value, in the order in which the tables appear in the resource.
+
+  A file without a readable VERSIONINFO resource is reported as having no version
+  information available.
+
+Checks
+  When the required data is present, the plugin compares:
+    * The numeric file version in the fixed block with the textual FileVersion value.
+    * The numeric product version with the textual ProductVersion value.
+    * OriginalFilename with the actual file name (not the full path).
+
+  Version comparisons are performed only when the textual value can be interpreted as
+  a version: a text with more than four numbers (for example 1.2.3.4.5) is not taken for
+  a version, and it is not compared as if it had four. Results are reported as OK or
+  MISMATCH; a different original filename is reported as DIFFERS. The section is omitted
+  when no comparison can be performed.
+
+Hashes (F6)
+  On request, the plugin calculates MD5, SHA-1, SHA-256 and CRC-32 over the complete
+  file. For files of 4 MiB or larger, a progress message is displayed. Press Esc to
+  cancel. On completion, the Hashes section is added to the report and selected.
+
+  The four values are independent of each other: if Windows does not provide one of the
+  algorithms (MD5 when the system works in FIPS mode, for example) that value is shown as
+  "not available" and the others are still shown. If the file cannot be read to its end,
+  or when the calculation is cancelled, no Hashes section is added; a message says that
+  the hashes could not be calculated, or that the memory is not enough.
+
+
+6. MULTIPLE FILES: SUMMARY TABLE AND EXPORT
+-------------------------------------------
+The table is shown when two or more files are selected in a file panel, or when a
+command-line wildcard matches multiple files. A progress message is displayed while
+files are read; Esc cancels the operation.
+
+Limits
+  * A panel selection is processed up to a maximum of 20,000 selected items.
+  * A command-line wildcard collects up to 10,000 matching files.
+  * Directories are skipped.
+
+The visible table contains as many of these columns as fit the available Far window:
+  Name, File version, Machine, Type, .NET, Signature, Size and Modified.
+
+When the window is too narrow, columns are removed in this order: Modified, then .NET,
+then Type and Size together, which leaves Name, File version, Machine and Signature.
+If that is still too wide, the Name column is shortened. The table's export and
+clipboard formats contain the complete set of fields, regardless of which columns fit
+on screen.
+
+Signature results in the table are abbreviated (for example valid, valid (cat),
+MODIFIED, untrusted, expired, revoked, none, unknown or error; "unknown" means that the
+check could not be done, which is not the same as none). Signature checking in the
+multiple-file table is enabled by default on a fresh configuration and can be disabled
+in the configuration; when disabled, the Signature column is left empty. Signature
+verification can take time, especially for large selections.
+
+On the screen and in the clipboard copy, an empty cell is shown as a dash (except in
+the .NET column). In the exports it is left empty.
+
+Table keys
+  * Enter or double-click: open the details window for the selected row.
+  * F5, Ctrl+C or Ctrl+Ins: copy all table fields as tab-separated text.
+  * F2: save the table to a file.
+  * Esc: close the table.
+
+The clipboard text uses the same formatting as the screen: sizes with digit grouping,
+local dates, and a trailing * after the compile time of a deterministic build. The CSV
+and TSV exports use plain byte counts and ISO-style dates (yyyy-mm-dd hh:mm:ss).
+
+Saving the table (F2)
+  The default name is VersionInfo.csv in the directory associated with the active
+  panel or wildcard. The file extension selects the output format:
+
+    * .csv: all fields, separated by the Windows list separator for the current locale.
+    * .tsv: all fields, separated by tab characters.
+    * any other extension: a fixed-width text table containing the visible table fields
+      plus Description and Company.
+
+  Saved files are UTF-8 with a byte-order mark and CR/LF line endings. Existing files
+  are not overwritten without confirmation.
+
+  The CSV and TSV writers prefix an apostrophe to values beginning with =, +, -, @, a
+  tab or a carriage return (a minus sign counts even when a digit follows it). This is
+  a limited spreadsheet-formula safeguard, not a general-purpose sanitisation
+  mechanism. The table clipboard copy is tab-separated text and does not apply this
+  formula-prefix handling. Treat metadata obtained from untrusted files cautiously when
+  opening copied or exported data in spreadsheet software.
+
+  In the CSV and TSV exports, the Compiled (UTC) value of a deterministic build is
+  followed by the text " (deterministic build)" (a trailing * is used on the screen).
+
+  CSV and TSV export fields (in order): Name, Folder, Size, Modified, File version,
+  Product version, Description, Company, Product, Original name, Machine, Type, .NET,
+  Compiled (UTC), Signature and Signer.
+
+
+7. CUSTOM PANEL COLUMNS
+-----------------------
+MPVersionInfo can provide content fields to Far Manager's custom panel modes, allowing
+selected file information to be displayed directly in a panel without opening the
+details window.
+
+Setup
+  1. Open Options > File panel modes and select a mode (for example Full, or one of
+     the available user modes 0-9).
+  2. In Column types, add the desired field names between angle brackets. For example:
+
+         N,<Version>,<Company>,S
+
+  3. Set the corresponding widths in Column widths, for example:
+
+         0,12,20,6
+
+  4. Save the mode and activate it in the panel. Depending on the Far build, use
+     Ctrl+1 through Ctrl+0 or the panel mode menu.
+  5. After installing or replacing the plugin, restart Far Manager once so that the
+     content fields are reloaded.
+
+Field names (case-insensitive)
+  * Version, FileVersion: the file version string; the numeric version is used when no
+    textual FileVersion is available.
+  * ProductVersion: the product version.
+  * Description, FileDescription: the file description.
+  * Company, CompanyName: the company name.
+  * Product, ProductName: the product name.
+  * OriginalName, OriginalFilename: the original file name from VERSIONINFO.
+  * Arch, Machine: the PE target machine (x86, x64, ARM64, etc.).
+  * Type: EXE, DLL or SYS.
+  * .NET, NET: the .NET platform target (AnyCPU, AnyCPU/32, x86, x64, ARM64).
+  * Compiled: the PE header timestamp in UTC; a trailing * indicates a
+    deterministic-build timestamp rather than a real date.
+  * Signature: the abbreviated Authenticode/catalog result (SLOW).
+  * Signer: the signer name (SLOW).
+
+Directories and files without the requested information produce an empty cell.
+MPVersionInfo reads only the information needed by the requested fields. Signature and
+Signer require signature verification for each relevant file and can slow down panels
+containing many files. Unknown field names are ignored. If another content plugin also
+provides a requested field, Far may combine the values.
+
+Example
+  Column types:   N,<Version>,<Arch>,<Type>,<Company>,S
+  Column widths:  0,14,6,5,22,10
+
+
+8. CONFIGURATION AND LANGUAGES
+------------------------------
+Open the plugin configuration from:
+  F9 > Options > Plugins configuration > Version Info
+
+The settings are stored by Far Manager for this plugin.
+
+Language
+  Automatic uses the Windows display language when a matching language file is
+  available; otherwise English is used. English can also be selected explicitly.
+  Other languages are listed when a matching MPVersionInfo_<code>.lng file is found
+  next to the DLL.
+
+Sections shown in the details window
+  File, Executable (PE), .NET assembly, Digital signature, Manifest, Version resource
+  and Checks can be enabled or disabled. A disabled section is not shown. Disabling
+  Digital signature or Manifest also skips those analyses. At least one section is
+  kept enabled. The version resource is read only if Version resource or Checks is
+  enabled, and the PE header is read only if one of PE, .NET assembly, Digital signature
+  or Manifest is enabled.
+
+Verify signatures in the multiple-file table
+  Enabled by default. Disable this option to make multi-file tables faster; the
+  Signature column will then be empty.
+
+Check certificate revocation
+  Disabled by default. Enabling it asks Windows trust verification to check certificate
+  revocation for the chain. This can require network access and may be slower.
+
+Language files
+  Language files are named:
+
+      MPVersionInfo_<code>.lng
+
+  and must be placed in the same directory as MPVersionInfo.dll. The supplied
+  MPVersionInfo_en.lng contains all the English texts of the plugin and is the template
+  for translations. The wording on the right-hand side can also be customised for English.
+
+  Each line has one of these forms:
+
+      .Language=en,English
+      "English text" = "Translated text"
+      ; comment
+
+  The text on the left of '=' is the lookup key and must remain unchanged. Translate
+  only the right-hand side. Preserve every format placeholder (%d, %u, %s, %X, etc.)
+  and keep them in the same order. Supported escapes are \\, \" , \n and \t.
+  Missing or empty translations fall back to the built-in English text, and so do
+  translations that are longer than 120 characters or whose format placeholders differ
+  from those of the English text (in type, number or order): such a text could not be
+  used safely as a format string.
+
+  UTF-8 (with or without BOM) and UTF-16 little-endian files with a BOM are supported.
+  To add a language, copy MPVersionInfo_en.lng to MPVersionInfo_<code>.lng, change the
+  .Language header and translate the right-hand sides. Then select the language in the
+  plugin configuration. A changed language file is reloaded when the configuration is
+  confirmed with OK or when Far Manager is restarted.
+
+  The plugin menu name, technical identifiers (for example ASLR, DEP, PDB and MD5) and
+  panel-field names are not translated.
+
+
+9. BUILDING FROM SOURCE
+-----------------------
+The plugin is built with MSYS2. Run build.bat from the directory containing the script.
+MSYS2 is expected in C:\msys64 by default; set MSYS2_ROOT if it is installed elsewhere.
+
+Build commands
+  * build.bat: build x86 with mingw32 and x64 with clang64 (the defaults).
+  * build.bat x86: build only the 32-bit DLL.
+  * build.bat x64: build only the 64-bit DLL.
+  * build.bat all: build both DLLs.
+  * build.bat ucrt64: build only x64 with the UCRT64 toolchain.
+  * build.bat mingw32 mingw64: build x86 with MINGW32 and x64 with MINGW64.
+  * build.bat help: display usage information.
+
+Available MSYS2 toolchains
+  * x86: mingw32.
+  * x64: mingw64, ucrt64 or clang64.
+
+If a requested toolchain is missing, build.bat prints the pacman command needed to
+install it. The default toolchains can be changed near the beginning of build.bat.
+
+Output
+  x86\MPVersionInfo.dll and x64\MPVersionInfo.dll are created. The English language
+  file is copied next to each DLL.
+
+Build checks
+  The script checks that MSYS2 and the selected toolchains are present. After compiling,
+  it uses objdump (or llvm-objdump) when available to inspect the DLL imports and
+  disassembly. It warns if a C runtime dependency or instructions outside the targeted
+  CPU baseline are detected. These checks are advisory: they do not fail the build, and
+  they are skipped if a suitable objdump utility is unavailable. When a warning is
+  produced, the relevant obj\x86 or obj\x64 diagnostic files are retained. A check is
+  reported as passed only if it was really done: when objdump fails, or its output is
+  empty or is not a dump of the DLL, the script says that the DLL was not checked (and
+  keeps the diagnostic files) instead of reporting success.
+
+CPU targets
+  x86 is compiled with -m32 -march=i386. The source does not perform floating-point
+  calculations; the intended x86 build therefore does not require an FPU. The target
+  excludes later instruction-set extensions such as CMOV, MMX and SSE.
+
+  x64 is compiled with -m64 -march=x86-64. This is the x86-64 baseline, which includes
+  SSE2 but excludes later extensions such as SSE3 and AVX.
+
+  These are the plugin's compiler targets. Far Manager and Windows have their own
+  platform and CPU requirements.
+
+Build variables
+  * MSYS2_ROOT: the MSYS2 installation directory (default C:\msys64).
+  * MINFAR: overrides the minimum Far Manager build accepted by the plugin. The default
+    is the build represented by the SDK headers in common\. Lowering it is at the user's
+    risk and does not by itself establish compatibility with older Far builds.
+
+
+10. NOTES AND LIMITATIONS
+-------------------------
+  * Only ordinary file-system files are supported. Files shown inside archive or other
+    plugin panels are not read.
+  * The contents of an external .manifest file are not parsed; only its presence and
+    file name are reported. Selected fields are extracted from embedded manifests.
+  * The strong-name-signed indication for .NET assemblies is read from the CLR header;
+    it is not a cryptographic verification of the strong-name signature.
+  * Certificate revocation is not checked unless enabled in the configuration.
+  * Signature verification does not display a Windows trust dialog. Revocation checking
+    is disabled by default; enabling it may require the network and take longer.
+  * Signature and Signer panel columns verify files individually and can make large
+    panels slower. Signature verification in the multi-file table can also be disabled.
+  * PE header timestamps are interpreted as UTC. File-system dates are shown in local
+    time.
+  * If another program prevents the file from being opened for reading, the report may
+    contain only the File section or may omit other information.
+  * MPVersionInfo reports values declared by the file; it does not determine the exact
+    minimum Windows version or minimum CPU actually required to run the program. PE
+    header fields and imported functions are clues, not a complete compatibility test.
+  * Export formula protection is limited to the CSV/TSV file writer and the prefixes
+    documented in section 6. Clipboard text is not protected in the same way.
+  * A signature result of "could not be verified" (or "unknown" in the table) means that
+    Windows could not do the check. It does not mean that the file is not signed.
+  * When the memory runs out the plugin says so: a report or a list that may be
+    incomplete is announced as such ("Not enough memory: ..."), and a list that lacks
+    files is not used as if it were complete.
+  * The plugin has no telemetry. It does not use any network function of its own and it
+    sends no data. When revocation checking is enabled, Windows itself may contact the
+    certificate authorities over the network.
